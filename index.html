@@ -11,7 +11,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="format-detection" content="telephone=no">
   <title>GIA PHẢ HỌ NGUYỄN</title>
-  <!-- Fix OneSignal service-worker paths for GitHub Pages project path: /gia-pha-ho-nguyen-v2/ -->
+  <!-- V57.7: mở sẵn kết nối tới Apps Script để giảm thời gian tải lần đầu -->
+  <link rel="preconnect" href="https://script.google.com">
+  <link rel="preconnect" href="https://script.googleusercontent.com">
+  <link rel="dns-prefetch" href="https://n-cdn.onesignal.com">
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
@@ -41,7 +44,7 @@
 <body>
   <div id="app"></div>
   <div id="loading"><div id="loadingBox"><img src="./icon-180.png" alt="Gia phả họ Nguyễn"><strong>GIA PHẢ HỌ NGUYỄN</strong><span>Đang mở ứng dụng…</span></div></div>
-  <div id="pushStatus" role="status" aria-live="polite" style="display:none;position:fixed;z-index:11;left:16px;right:16px;bottom:calc(82px + env(safe-area-inset-bottom,0px));padding:12px 14px;border:1px solid #d8b77f;border-radius:12px;background:#fffaf0;color:#563716;font:600 14px/1.45 -apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif;box-shadow:0 4px 18px #0002;word-break:break-word;box-sizing:border-box;max-height:30vh;overflow:auto;display:none;align-items:flex-start;gap:10px"><span id="pushStatusText" style="flex:1;min-width:0"></span><button id="pushStatusClose" type="button" aria-label="Đóng thông báo" style="flex:0 0 auto;border:0;background:transparent;color:inherit;font-size:22px;font-weight:700;line-height:1;padding:0 2px;cursor:pointer">×</button></div>
+  <div id="pushStatus" role="status" aria-live="polite" style="display:none;position:fixed;z-index:11;left:16px;right:16px;bottom:calc(82px + env(safe-area-inset-bottom,0px));padding:12px 14px;border:1px solid #d8b77f;border-radius:12px;background:#fffaf0;color:#563716;font:600 14px/1.45 -apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif;box-shadow:0 4px 18px #0002;word-break:break-word;box-sizing:border-box;max-height:30vh;overflow:auto;align-items:flex-start;gap:10px"><span id="pushStatusText" style="flex:1;min-width:0"></span><button id="pushStatusClose" type="button" aria-label="Đóng thông báo" style="flex:0 0 auto;border:0;background:transparent;color:inherit;font-size:22px;font-weight:700;line-height:1;padding:0 2px;cursor:pointer">×</button></div>
   <button id="pushSetup" type="button">Bật thông báo đẩy trên điện thoại</button>
   <div id="error"><h2>Chưa cấu hình Web App</h2><p>Mở <b>config.js</b> và kiểm tra URL Apps Script kết thúc bằng <b>/exec</b>.</p><code>APP_URL = "https://script.google.com/macros/s/.../exec"</code></div>
   <script src="./config.js"></script>
@@ -54,7 +57,8 @@
       }
       var frame=document.createElement('iframe');frame.src=url;frame.title='GIA PHẢ HỌ NGUYỄN';
       frame.allow='clipboard-read; clipboard-write';frame.setAttribute('referrerpolicy','no-referrer-when-downgrade');
-      frame.onload=function(){document.getElementById('loading').style.display='none';};
+      var slowTimer=setTimeout(function(){var sp=document.querySelector('#loading span');if(sp)sp.textContent='Máy chủ Google đang khởi động, vui lòng chờ thêm…';},8000);
+      frame.onload=function(){clearTimeout(slowTimer);document.getElementById('loading').style.display='none';};
       document.getElementById('app').appendChild(frame);
     })();
     (function(){
