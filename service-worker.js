@@ -4,7 +4,7 @@
    - Icon: lưu sẵn (cache-first).
    - Không lưu trước các tệp lớn không cần cho lớp PWA (icon-1024, SVG trống đồng 408 KB):
      giao diện Apps Script chạy trong iframe khác nguồn nên Service Worker này không phục vụ các tệp đó. */
-const CACHE = 'gia-pha-ho-nguyen-v58';
+const CACHE = 'gia-pha-ho-nguyen-v58-2';
 const PRECACHE = [
   './',
   './index.html',

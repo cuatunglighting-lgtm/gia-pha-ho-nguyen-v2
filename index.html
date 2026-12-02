@@ -180,7 +180,7 @@
           var result=await waitForSubscription(OS,10000);
           if(!result.id||!result.optedIn)throw new Error('Đã cấp quyền nhưng OneSignal chưa xác nhận đăng ký thiết bị. Kiểm tra Audience → Subscriptions trong OneSignal.');
           showPushStatus('ĐÃ ĐĂNG KÝ THÀNH CÔNG. Push Subscription ID: '+result.id);
-          pushBtn.textContent='Thông báo đẩy đã bật';pushBtn.style.display='block';pushBtn.disabled=true;
+          pushBtn.textContent='Thông báo đẩy đã bật';pushBtn.style.display='block';pushBtn.disabled=true;setTimeout(function(){pushBtn.style.display='none';pushBtn.disabled=false;pushBtn.textContent='Bật thông báo đẩy trên điện thoại';},2500);
           pushActivationInProgress=false;replyToApp(activeAppWindow,{type:'GP_PUSH_STATUS',requestId:activeAppWindow&&activeAppWindow.requestId||'',ok:true,subscriptionId:result.id,message:'Đã đăng ký nhận thông báo đẩy trên thiết bị.'});
         }catch(err){
           var msg=String(err&&err.message||err);pushActivationInProgress=false;showPushStatus('Chưa hoàn tất: '+msg);pushBtn.style.display='block';pushBtn.textContent='Thử bật thông báo lại';pushBtn.disabled=false;
