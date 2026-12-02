@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="format-detection" content="telephone=no">
   <title>GIA PHẢ HỌ NGUYỄN</title>
-  <!-- V57.7: mở sẵn kết nối tới Apps Script để giảm thời gian tải lần đầu -->
+  <!-- V58: Face ID + giữ đăng nhập 30 phút. V57.7: mở sẵn kết nối tới Apps Script để giảm thời gian tải lần đầu -->
   <link rel="preconnect" href="https://script.google.com">
   <link rel="preconnect" href="https://script.googleusercontent.com">
   <link rel="dns-prefetch" href="https://n-cdn.onesignal.com">
@@ -47,6 +47,73 @@
   <div id="pushStatus" role="status" aria-live="polite" style="display:none;position:fixed;z-index:11;left:16px;right:16px;bottom:calc(82px + env(safe-area-inset-bottom,0px));padding:12px 14px;border:1px solid #d8b77f;border-radius:12px;background:#fffaf0;color:#563716;font:600 14px/1.45 -apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif;box-shadow:0 4px 18px #0002;word-break:break-word;box-sizing:border-box;max-height:30vh;overflow:auto;align-items:flex-start;gap:10px"><span id="pushStatusText" style="flex:1;min-width:0"></span><button id="pushStatusClose" type="button" aria-label="Đóng thông báo" style="flex:0 0 auto;border:0;background:transparent;color:inherit;font-size:22px;font-weight:700;line-height:1;padding:0 2px;cursor:pointer">×</button></div>
   <button id="pushSetup" type="button">Bật thông báo đẩy trên điện thoại</button>
   <div id="error"><h2>Chưa cấu hình Web App</h2><p>Mở <b>config.js</b> và kiểm tra URL Apps Script kết thúc bằng <b>/exec</b>.</p><code>APP_URL = "https://script.google.com/macros/s/.../exec"</code></div>
+  <div id="faceBar" style="display:none;position:fixed;z-index:12;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px))">
+    <button id="faceBtn" type="button" style="width:100%;min-height:52px;border:0;border-radius:14px;background:#9E2B1E;color:#fff;font:700 16px/1.2 -apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif;box-shadow:0 4px 20px #0004;display:flex;align-items:center;justify-content:center;gap:10px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 16c1.5 1 3.5 1 5 0"/></svg><span id="faceBtnText">Đăng nhập bằng Face ID</span></button>
+  </div>
+  <div id="regSheet" role="dialog" aria-modal="true" aria-labelledby="regTitle" style="display:none;position:fixed;inset:0;z-index:13;background:#0006;align-items:flex-end;justify-content:center">
+    <div style="width:100%;max-width:520px;box-sizing:border-box;margin:0 12px calc(12px + env(safe-area-inset-bottom,0px));padding:18px;border-radius:16px;background:#FBF4E4;color:#3A2A1A;font:15px/1.5 -apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif;box-shadow:0 8px 30px #0005">
+      <strong id="regTitle" style="display:block;font-size:17px;margin-bottom:6px;color:#9E2B1E">Bật đăng nhập Face ID</strong>
+      <p id="regText" style="margin:0 0 14px">Máy sẽ yêu cầu quét khuôn mặt (hoặc vân tay) để tạo khoá đăng nhập cho tài khoản này. Khuôn mặt không được gửi lên máy chủ.</p>
+      <button id="regOk" type="button" style="width:100%;min-height:50px;border:0;border-radius:12px;background:#9E2B1E;color:#fff;font-weight:700;font-size:16px">Xác nhận bật Face ID</button>
+      <button id="regCancel" type="button" style="width:100%;min-height:44px;margin-top:8px;border:1px solid #C9A86A;border-radius:12px;background:transparent;color:#3A2A1A;font-size:15px">Huỷ</button>
+    </div>
+  </div>
+  <script>
+    (function(){
+      var K_SES='gpn_session',K_THEME='gpn_theme',K_PK='gpn_passkey',IDLE=30*60*1000;
+      var ORIGIN_RE=/^https:\/\/(script\.google\.com|[a-z0-9-]+\.googleusercontent\.com)$/;
+      var app=null,loginChallenge=null,regOptions=null,pkAvailable=false;
+      var faceBar=document.getElementById('faceBar'),faceBtn=document.getElementById('faceBtn'),faceBtnText=document.getElementById('faceBtnText');
+      var regSheet=document.getElementById('regSheet'),regOk=document.getElementById('regOk'),regCancel=document.getElementById('regCancel');
+      function get(k){try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}}
+      function put(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+      function send(p){if(!app)return;try{app.source.postMessage(p,app.origin);}catch(e){}}
+      function b64u(buf){var b=new Uint8Array(buf),s='';for(var i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+      function unb64u(s){s=String(s||'').replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var bin=atob(s),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u;}
+      var pkReady=(window.PublicKeyCredential&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable)?PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function(v){pkAvailable=!!v;}).catch(function(){pkAvailable=false;}):Promise.resolve();
+      function session(){var s=get(K_SES);if(s&&s.token&&Date.now()-Number(s.last||0)<=IDLE)return s;if(s)put(K_SES,null);return null;}
+      function state(){var pk=get(K_PK),s=session();return {type:'GP_VAULT_STATE',session:s?{token:s.token,last:s.last}:null,theme:get(K_THEME)||'',passkey:{available:pkAvailable,registered:!!(pk&&pk.credentialId),username:pk&&pk.username||'',credentialId:pk&&pk.credentialId||''}};}
+      function hideFace(){faceBar.style.display='none';}
+      function showFace(){var pk=get(K_PK);if(!pkAvailable||!pk||!loginChallenge)return hideFace();faceBtnText.textContent='Đăng nhập bằng Face ID'+(pk.username?' · '+pk.username:'');faceBar.style.display='block';}
+      function errText(e){var n=e&&e.name||'';if(n==='NotAllowedError'||n==='AbortError')return 'Đã huỷ hoặc hết thời gian quét Face ID. Bấm lại để thử.';if(n==='SecurityError')return 'Face ID chỉ dùng được khi mở ứng dụng từ địa chỉ GitHub Pages đã cài.';if(n==='InvalidStateError')return 'Máy này đã có khoá Face ID cho tài khoản này.';if(n==='NotSupportedError')return 'Máy hoặc trình duyệt này chưa hỗ trợ Face ID cho web.';return String(e&&e.message||e||'Lỗi không xác định');}
+      function deviceName(){var u=navigator.userAgent||'';var m=u.match(/iPhone|iPad|Android|Macintosh|Windows/);return (m?m[0]:'Thiết bị')+' · '+new Date().toLocaleDateString('vi-VN');}
+      window.addEventListener('message',function(ev){
+        var d=ev.data;if(!d||typeof d.type!=='string'||!/^GP_(VAULT|SESSION|PASSKEY|THEME)_/.test(d.type))return;
+        if(!ORIGIN_RE.test(ev.origin||'')||!ev.source)return;
+        app={source:ev.source,origin:ev.origin};
+        var now=Date.now(),s;
+        switch(d.type){
+          case 'GP_VAULT_HELLO':pkReady.then(function(){send(state());});break;
+          case 'GP_SESSION_SAVE':if(d.token)put(K_SES,{token:String(d.token),last:now,userId:String(d.userId||''),username:String(d.username||'')});hideFace();break;
+          case 'GP_SESSION_TOUCH':s=get(K_SES);if(s&&s.token&&now-Number(s.last||0)<=IDLE){s.last=now;put(K_SES,s);}break;
+          case 'GP_SESSION_CLEAR':put(K_SES,null);break;
+          case 'GP_THEME_SAVE':if(/^(giay-do|son-mai|classic)$/.test(String(d.theme||'')))put(K_THEME,d.theme);break;
+          case 'GP_PASSKEY_LOGIN_READY':loginChallenge={challenge:String(d.challenge||'')};showFace();break;
+          case 'GP_PASSKEY_LOGIN_HIDE':loginChallenge=null;hideFace();regSheet.style.display='none';break;
+          case 'GP_PASSKEY_REGISTER':regOptions=d.options||null;if(regOptions)regSheet.style.display='flex';break;
+          case 'GP_PASSKEY_REGISTERED':case 'GP_PASSKEY_USED':if(d.credentialId)put(K_PK,{credentialId:String(d.credentialId),username:String(d.username||''),at:now});break;
+          case 'GP_PASSKEY_FORGET':put(K_PK,null);loginChallenge=null;hideFace();break;
+        }
+      });
+      faceBtn.addEventListener('click',function(){
+        if(!loginChallenge||faceBtn.disabled)return;
+        faceBtn.disabled=true;
+        navigator.credentials.get({publicKey:{challenge:unb64u(loginChallenge.challenge),rpId:location.hostname,userVerification:'required',timeout:60000}}).then(function(c){
+          var r=c.response;loginChallenge=null;hideFace();
+          send({type:'GP_PASSKEY_ASSERTION',data:{id:b64u(c.rawId),clientDataJSON:b64u(r.clientDataJSON),authenticatorData:b64u(r.authenticatorData),signature:b64u(r.signature),userHandle:r.userHandle?b64u(r.userHandle):''}});
+        }).catch(function(e){send({type:'GP_PASSKEY_ERROR',stage:'login',message:errText(e)});}).then(function(){faceBtn.disabled=false;});
+      });
+      regCancel.addEventListener('click',function(){regSheet.style.display='none';regOptions=null;send({type:'GP_PASSKEY_ERROR',stage:'register',message:'Bạn đã huỷ.'});});
+      regOk.addEventListener('click',function(){
+        var o=regOptions;if(!o||regOk.disabled)return;
+        regOk.disabled=true;
+        navigator.credentials.create({publicKey:{challenge:unb64u(o.challenge),rp:{name:(o.rp&&o.rp.name)||'Gia phả họ Nguyễn',id:location.hostname},user:{id:unb64u(o.user.id),name:o.user.name,displayName:o.user.displayName||o.user.name},pubKeyCredParams:[{type:'public-key',alg:-7}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',requireResidentKey:false,userVerification:'required'},attestation:'none',timeout:60000}}).then(function(c){
+          var r=c.response;regSheet.style.display='none';regOptions=null;
+          send({type:'GP_PASSKEY_ATTESTATION',data:{id:b64u(c.rawId),clientDataJSON:b64u(r.clientDataJSON),attestationObject:b64u(r.attestationObject),deviceName:deviceName()}});
+        }).catch(function(e){regSheet.style.display='none';regOptions=null;send({type:'GP_PASSKEY_ERROR',stage:'register',message:errText(e)});}).then(function(){regOk.disabled=false;});
+      });
+    })();
+  </script>
   <script src="./config.js"></script>
   <script>
     (function(){
@@ -72,7 +139,7 @@
       function showPushStatus(message,timeoutMs){if(pushStatusTimer)clearTimeout(pushStatusTimer);pushStatusText.textContent=String(message||'');pushStatus.style.display='flex';var m=String(message||'');var ongoing=/^(Đang |Đã cấp quyền\. Đang |Đã kết nối lớp PWA)/.test(m);var delay=typeof timeoutMs==='number'?timeoutMs:(ongoing?0:7000);if(delay>0)pushStatusTimer=setTimeout(hidePushStatus,delay);}
       function hidePushStatus(){if(pushStatusTimer)clearTimeout(pushStatusTimer);pushStatusTimer=0;pushStatusText.textContent='';pushStatus.style.display='none';}
       function waitForSubscription(OS,timeoutMs){return new Promise(function(resolve){var start=Date.now();(function check(){var ps=OS&&OS.User&&OS.User.PushSubscription;var id=ps&&ps.id;var optedIn=ps&&ps.optedIn;if(id&&optedIn){resolve({id:id,optedIn:true});return;}if(Date.now()-start>=timeoutMs){resolve({id:id||'',optedIn:!!optedIn});return;}setTimeout(check,500);})();});}
-      window.addEventListener('message',async function(ev){var f=document.querySelector('#app iframe');if(!f||!ev.data||typeof ev.data.type!=='string')return;var originOk=/^https:\/\/(script\.google\.com|[a-z0-9-]+\.googleusercontent\.com)$/.test(ev.origin||'');/* V47 diagnostics: do not log user data or tokens; record only bridge metadata. */console.info('[GP-PUSH-BRIDGE] message received',{origin:ev.origin,type:ev.data.type,sourcePresent:!!ev.source,originAllowed:originOk});/* Apps Script HTML Service may emit postMessage from a nested googleusercontent.com frame, so ev.source may not equal the outer iframe's contentWindow. Trust only allowlisted HTTPS Apps Script origins and validate message type; reply directly to ev.source. */var validEnvelope=ev.data&&typeof ev.data.type==='string'&&['GP_AUTH','GP_ENABLE_PUSH','GP_LOGOUT'].indexOf(ev.data.type)!==-1;var fromApp=!!ev.source&&originOk&&validEnvelope;if(!fromApp){console.warn('[GP-PUSH-BRIDGE] message rejected',{origin:ev.origin,type:ev.data.type,originAllowed:originOk});return;}activeAppWindow={source:ev.source,origin:ev.origin,requestId:String(ev.data.requestId||'')};try{if(ev.data.type==='GP_AUTH'){activeUserId=String(ev.data.userId||'');if(activeUserId&&cfg.ONESIGNAL_APP_ID){var OS=await loadOneSignal();await OS.login(activeUserId);}}
+      window.addEventListener('message',async function(ev){var f=document.querySelector('#app iframe');if(!f||!ev.data||typeof ev.data.type!=='string')return;if(/^GP_(VAULT|SESSION|PASSKEY|THEME)_/.test(ev.data.type))return;var originOk=/^https:\/\/(script\.google\.com|[a-z0-9-]+\.googleusercontent\.com)$/.test(ev.origin||'');/* V47 diagnostics: do not log user data or tokens; record only bridge metadata. */console.info('[GP-PUSH-BRIDGE] message received',{origin:ev.origin,type:ev.data.type,sourcePresent:!!ev.source,originAllowed:originOk});/* Apps Script HTML Service may emit postMessage from a nested googleusercontent.com frame, so ev.source may not equal the outer iframe's contentWindow. Trust only allowlisted HTTPS Apps Script origins and validate message type; reply directly to ev.source. */var validEnvelope=ev.data&&typeof ev.data.type==='string'&&['GP_AUTH','GP_ENABLE_PUSH','GP_LOGOUT'].indexOf(ev.data.type)!==-1;var fromApp=!!ev.source&&originOk&&validEnvelope;if(!fromApp){console.warn('[GP-PUSH-BRIDGE] message rejected',{origin:ev.origin,type:ev.data.type,originAllowed:originOk});return;}activeAppWindow={source:ev.source,origin:ev.origin,requestId:String(ev.data.requestId||'')};try{if(ev.data.type==='GP_AUTH'){activeUserId=String(ev.data.userId||'');if(activeUserId&&cfg.ONESIGNAL_APP_ID){var OS=await loadOneSignal();await OS.login(activeUserId);}}
         else if(ev.data.type==='GP_ENABLE_PUSH'){activeUserId=String(ev.data.userId||activeUserId||'');if(!cfg.ONESIGNAL_APP_ID)throw new Error('Thiếu ONESIGNAL_APP_ID trong GITHUB_PWA/config.js. Cần tạo ứng dụng Web Push trên OneSignal và triển khai lại GitHub Pages.');pushBtn.style.display='block';pushBtn.textContent='Bật thông báo đẩy trên điện thoại';replyToApp(ev,{type:'GP_PUSH_STATUS',requestId:ev.data.requestId||'',ok:false,pending:true,message:'Đã kết nối lớp PWA. Hãy bấm nút nổi “Bật thông báo đẩy trên điện thoại” ở cuối màn hình để cấp quyền.'});}
         else if(ev.data.type==='GP_LOGOUT'){activeUserId='';if(!pushActivationInProgress){pushBtn.style.display='none';hidePushStatus();}if(window.OneSignal&&window.OneSignal.logout)await window.OneSignal.logout();}
       }catch(err){replyToApp(ev,{type:'GP_PUSH_STATUS',requestId:ev.data.requestId||'',ok:false,message:String(err&&err.message||err)});}});

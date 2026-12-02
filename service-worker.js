@@ -1,10 +1,10 @@
-/* GIA PHẢ HỌ NGUYỄN — Service Worker V57.7
+/* GIA PHẢ HỌ NGUYỄN — Service Worker V58
    - index.html, config.js, manifest.json: lấy mạng trước (network-first) để đổi APP_URL/giao diện có hiệu lực ngay;
      chỉ dùng bản lưu khi mất mạng.
    - Icon: lưu sẵn (cache-first).
    - Không lưu trước các tệp lớn không cần cho lớp PWA (icon-1024, SVG trống đồng 408 KB):
      giao diện Apps Script chạy trong iframe khác nguồn nên Service Worker này không phục vụ các tệp đó. */
-const CACHE = 'gia-pha-ho-nguyen-v57-7';
+const CACHE = 'gia-pha-ho-nguyen-v58';
 const PRECACHE = [
   './',
   './index.html',
