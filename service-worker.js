@@ -4,7 +4,7 @@
    - Icon: lưu sẵn (cache-first).
    - Không lưu trước các tệp lớn không cần cho lớp PWA (icon-1024, SVG trống đồng 408 KB):
      giao diện Apps Script chạy trong iframe khác nguồn nên Service Worker này không phục vụ các tệp đó. */
-const CACHE = 'gia-pha-ho-nguyen-v58-4';
+const CACHE = 'gia-pha-ho-nguyen-v59';
 const PRECACHE = [
   './',
   './index.html',
@@ -19,7 +19,7 @@ const PRECACHE = [
   './icon-maskable-512.png'
 ];
 const NETWORK_FIRST = /\/(index\.html|config\.js|manifest\.json)$/;
-const NETWORK_WAIT_MS = 1500;
+const NETWORK_WAIT_MS = 700;
 
 self.addEventListener('install', event => {
   event.waitUntil(
